@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Drawing Party · protoSniffer</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>🎨 Drawing Party</h1>
+      <div class="meta">
+        <span id="phase" class="pill"></span>
+        <span id="clock" class="muted">clock —</span>
+        <span id="status" class="bad">connecting…</span>
+      </div>
+    </header>
+
+    <main>
+      <aside>
+        <section class="card join">
+          <h2>Join</h2>
+          <div class="room">Room <strong id="roomCode">—</strong></div>
+          <img id="qr" alt="Join QR code" width="160" height="160" />
+          <label>Name <input id="nameInput" maxlength="16" /></label>
+          <label class="ready"><input id="readyToggle" type="checkbox" /> Ready</label>
+        </section>
+
+        <section class="card">
+          <h2>Round</h2>
+          <p id="prompt" class="prompt"></p>
+          <button id="buzzBtn" class="buzz" disabled>BUZZ</button>
+          <div class="row">
+            <button id="newRoundBtn">New round</button>
+            <button id="clearBtn">Clear canvas</button>
+          </div>
+          <div id="results" class="results"></div>
+        </section>
+
+        <section class="card">
+          <h2>Players</h2>
+          <ul id="roster" class="roster"></ul>
+        </section>
+      </aside>
+
+      <div class="canvas-wrap">
+        <canvas id="board"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

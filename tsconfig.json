@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@protosniffer/core": ["packages/core/src/index.ts"],
+      "@protosniffer/transport-memory": ["packages/transport-memory/src/index.ts"],
+      "@protosniffer/transport-ws": ["packages/transport-ws/src/index.ts"],
+      "@protosniffer/transport-ws/client": ["packages/transport-ws/src/client.ts"],
+      "@protosniffer/transport-ws/server": ["packages/transport-ws/src/server.ts"],
+      "@protosniffer/sim": ["packages/sim/src/index.ts"],
+      "@protosniffer/host": ["packages/host/src/index.ts"],
+      "@protosniffer/discovery-mdns": ["packages/discovery-mdns/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src", "apps/*/src", "apps/drawing-party/server.ts", "vitest.config.ts", "e2e"]
+}

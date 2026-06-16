@@ -1,0 +1,31 @@
+{
+  "name": "protosniffer-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-platform LAN real-time multiplayer library (TypeScript-first)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev:host": "tsx apps/drawing-party/server.ts",
+    "dev:app": "vite apps/drawing-party",
+    "build:app": "vite build apps/drawing-party",
+    "host": "npm run build:app && tsx apps/drawing-party/server.ts",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}
