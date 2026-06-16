@@ -21,7 +21,6 @@
         <section class="card join">
           <h2>Join</h2>
           <div class="room">Room <strong id="roomCode">—</strong></div>
-          <img id="qr" alt="Join QR code" width="160" height="160" />
           <label>Name <input id="nameInput" maxlength="16" /></label>
           <label class="ready"><input id="readyToggle" type="checkbox" /> Ready</label>
         </section>
@@ -29,12 +28,10 @@
         <section class="card">
           <h2>Round</h2>
           <p id="prompt" class="prompt"></p>
-          <button id="buzzBtn" class="buzz" disabled>BUZZ</button>
           <div class="row">
             <button id="newRoundBtn">New round</button>
             <button id="clearBtn">Clear canvas</button>
           </div>
-          <div id="results" class="results"></div>
         </section>
 
         <section class="card">
@@ -43,9 +40,13 @@
         </section>
       </aside>
 
-      <div class="canvas-wrap">
-        <canvas id="board"></canvas>
-        <canvas id="overlay"></canvas>
+      <div class="stage">
+        <div class="canvas-wrap">
+          <canvas id="board"></canvas>
+          <canvas id="overlay"></canvas>
+          <div id="results" class="results" hidden></div>
+        </div>
+        <button id="buzzBtn" class="buzz" disabled>BUZZ</button>
       </div>
     </main>
 

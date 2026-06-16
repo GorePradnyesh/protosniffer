@@ -39,12 +39,16 @@ WiFi jitter.
 | Earliest stamp per player | A later buzz from the same player is ignored; an earlier one replaces. |
 | Deterministic tie-break + closed window | Exact-tie stamps resolve to the same order every run (hash tie-break); a buzz arriving **after** resolution is rejected. |
 
+*Open-round semantics are validated end-to-end through the host/client stack in the integration
+suite below.*
+
 ### Integration — [`packages/sim/src/integration.test.ts`](packages/sim/src/integration.test.ts)
 
 | Scenario | Setup | Asserts |
 |---|---|---|
 | Clock-sync convergence | Client clock skewed by **+50 s**, link 30 ms ± 5 ms jitter | Recovered offset within **5 ms** of true; session time ≈ host time. |
 | **Buzzer fairness under latency** (headline) | Player A on a **120 ms** link presses 5 ms *earlier in source time*; Player B on a **10 ms** link presses later | **A wins** even though B's packet reaches the host first. This is the core fairness guarantee. |
+| **Open-round buzz validation** | 3 players buzz in one open round; then one buzzes again *after* it closes; then one buzzes a round that was *never opened* | The resolution reports **all 3** in source-time order; the **closed-round buzz is not counted** (no re-resolution, ranking unchanged); the **unknown-round buzz is ignored**. |
 | Ordered events + state replication | A sends a `reliable-ordered` event; host patches state | B receives the event (correct sender/payload); B's replicated state reflects the patch. |
 | Stale-drop on the unreliable channel | A streams cursor packets over a high-jitter link that reorders them | The receiver only ever sees **monotonically increasing** sequence numbers — stale packets are dropped (latest-wins). |
 
@@ -72,15 +76,25 @@ endpoint (`GET /info` returns `roomCode` + `lanUrl`). Exits non-zero otherwise.
 
 ## 4. Browser visual test (`node e2e/visual.mjs`)
 
-Drives **two headless-Chromium contexts** (Alice + Bob) through the real UI against a running host
-and writes screenshots to [`e2e/shots/`](e2e/shots). It asserts no console/page errors and captures:
+Drives **three headless-Chromium contexts** — two desktop (Alice + Bob, 1280×800) and one mobile
+(Mobi, 390×844, `isMobile`, DPR 3) — through the real UI against a running host and writes
+screenshots to [`e2e/shots/`](e2e/shots). It asserts no console/page errors and captures:
 
 | Screenshot | Verifies |
 |---|---|
-| `1-a-lobby.png` | Lobby renders: room code, **QR image**, name input, Ready, roster with both players. |
+| `1-a-lobby.png` | Lobby renders: room code, name input, Ready, roster with all players. |
 | `2-a-drawing.png` | Alice's own strokes render locally. |
 | `3-b-sees-drawing.png` | **Bob's screen shows Alice's strokes** (cross-client reliable drawing) **and Alice's labeled live cursor** (high-frequency channel + roster lookup). |
 | `4-a-results.png` / `5-b-results.png` | Replicated **prompt** + phase, **both players' strokes/cursors**, and the **buzzer results** (winner 🏆 + offset). |
+| `6-mobile-layout.png` | **Responsive mobile layout**: the sidebar is hidden, **only the canvas + BUZZ button** show, and the canvas fills the full viewport width (asserted ≥ 95% of `390px` — i.e. *not* squeezed into a sliver). |
+| `7-mobile-buzz-order.png` | The mobile player buzzes a fresh round (with Bob); the **buzz-order panel** is visible on the phone (it's an overlay on the canvas, not the hidden sidebar) listing **≥ 2 players** in order. |
+
+The mobile context adds hard assertions (the run fails if any is false):
+`getComputedStyle(aside).display === 'none'`, the buzzer is visible, the canvas bounding box spans
+the viewport width with non-zero height, the **buzzer is fully inside the visible viewport**
+(`y + height ≤ viewport height` — the fix for "can't scroll to the buzzer"), the **buzzer is
+disabled before a round opens** (a closed-round buzz wouldn't count), and after buzzing the
+**buzz-order overlay is shown** (`#results:not([hidden])`) with ≥ 2 entries.
 
 Setup once: `npx playwright install chromium`. Host must be up (`npm run host`).
 
@@ -92,14 +106,15 @@ Run with `npm run host` + multiple tabs, or real devices on the same WiFi.
 
 | # | Scenario | Steps | Expected |
 |---|---|---|---|
-| M1 | Lobby & discovery | Start host; open the LAN URL / scan QR on a phone | Phone joins; appears in everyone's **Players** list. |
+| M1 | Lobby & discovery | Start host; open the LAN URL (from the console) on a phone | Phone joins; appears in everyone's **Players** list. |
 | M2 | Collaborative drawing | Draw in tab A | Strokes appear in tabs B, C… with A's color; order is consistent. |
 | M3 | Live cursors | Move the pointer in A | A's labeled, colored cursor moves in the other tabs; idle cursors fade after ~4 s. |
-| M4 | Fair buzzer | Click **New round**; have several players hit **BUZZ** near-simultaneously | A winner is crowned with per-player **offset (ms)**; ranking reflects *source* press time, not who is on the faster connection. |
+| M4 | Fair buzzer | Click **New round**; have several players (incl. phones) hit **BUZZ** near-simultaneously | A **buzz-order panel** appears over the canvas (visible on desktop *and* phones): winner 🏆 + each player's **offset (ms)**, ranked by *source* press time, not connection speed. Buzzing before a round is open does nothing; buzzing after it resolves is not counted. |
 | M5 | Fairness under asymmetry | Put one phone far from the router (or throttle it); both buzz at the same instant | The earlier *press* still wins — latency doesn't decide it. |
 | M6 | Clear | Click **Clear canvas** | Every client's canvas clears. |
 | M7 | Join/leave | Open/close tabs | Roster updates everywhere; host console logs joins. |
 | M8 | Late joiner | Draw, then open a new tab | New tab sees the current **phase/prompt** but a **blank canvas** (strokes aren't replayed — known v1 behavior). |
+| M9 | Responsive mobile layout | Open on a phone (or a narrow window < 768px) | UI collapses to **just the canvas + BUZZ button**; the canvas fills the screen (no sliver/aspect distortion); rotating re-fits it. |
 
 ---
 
@@ -109,11 +124,13 @@ Run with `npm run host` + multiple tabs, or real devices on the same WiFi.
 |---|:--:|:--:|:--:|:--:|
 | Clock synchronization | ✅ | ✅ | ✅ | ✅ |
 | Buzzer fairness (source-time ranking) | ✅ | ✅ | ✅ | ✅ (M4/M5) |
+| Open-round buzz validation (multi-buzz, closed-round rejected) | ✅ | — | ✅ | ✅ (M4) |
 | Reliable-ordered events (strokes) | ✅ | ✅ | ✅ | ✅ (M2) |
 | Unreliable-sequenced + stale-drop (cursors) | ✅ | — | ✅ | ✅ (M3) |
 | Replicated state (snapshot/delta) | ✅ | — | ✅ | ✅ (M8) |
 | Roster / lobby | — | ✅ | ✅ | ✅ (M1/M7) |
-| Discovery (room code + QR + `/info`) | — | ✅ (`/info`) | ✅ | ✅ (M1) |
+| Discovery (room code + LAN URL + `/info`) | — | ✅ (`/info`) | ✅ | ✅ (M1) |
+| Responsive mobile layout (canvas + buzzer) | — | — | ✅ | ✅ (M9) |
 | Static serving | — | — | ✅ | ✅ |
 
 ---

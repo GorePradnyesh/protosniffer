@@ -45,7 +45,6 @@ try {
   await a.waitForFunction(() => document.querySelectorAll('#roster li').length >= 2, null, {
     timeout: 10000,
   });
-  await a.waitForSelector('#qr[src^="data:image"]', { timeout: 5000 }); // QR rendered
   await a.screenshot({ path: `${SHOTS}/1-a-lobby.png` });
 
   // Alice draws a shape; strokes are reliable -> must appear on Bob's board too.
@@ -77,6 +76,64 @@ try {
   await a.screenshot({ path: `${SHOTS}/4-a-results.png` });
   await b.screenshot({ path: `${SHOTS}/5-b-results.png` });
 
+  // ---- Mobile client: dynamic canvas layout, just the canvas + the buzzer ----
+  // A phone-sized context joins as a third player and we assert the responsive
+  // layout: the sidebar is hidden, the buzzer is visible, and the canvas fills
+  // (nearly) the full viewport width instead of being squeezed into a sliver.
+  const ctxM = await browser.newContext({
+    viewport: { width: 390, height: 844 }, // iPhone-ish portrait
+    deviceScaleFactor: 3,
+    isMobile: true,
+  });
+  await ctxM.addInitScript(() => localStorage.setItem('dp-name', 'Mobi'));
+  const m = await ctxM.newPage();
+  const errM = [];
+  m.on('console', (e) => e.type() === 'error' && errM.push(e.text()));
+  m.on('pageerror', (e) => errM.push(String(e)));
+  await m.goto(APP);
+  await m.waitForSelector('#status.ok', { timeout: 10000 });
+
+  const asideHidden = await m.locator('aside').evaluate(
+    (el) => getComputedStyle(el).display === 'none',
+  );
+  const buzzVisible = await m.locator('#buzzBtn').isVisible();
+  const canvasBox = await m.locator('#overlay').boundingBox();
+  const vw = m.viewportSize().width;
+  const canvasFillsWidth = canvasBox.width >= vw * 0.95; // not a squeezed sliver
+  const goodAspect = canvasBox.width > 0 && canvasBox.height > 0;
+  // The buzzer must sit fully inside the visible viewport — the bug was that it
+  // was pushed below the fold with no way to scroll to it.
+  const buzzBox = await m.locator('#buzzBtn').boundingBox();
+  const vh = m.viewportSize().height;
+  const buzzReachable = buzzBox.y >= 0 && buzzBox.y + buzzBox.height <= vh + 1;
+  // The round is closed at first, so the buzzer is disabled (a buzz wouldn't count).
+  const buzzDisabledBeforeRound = await m.locator('#buzzBtn').isDisabled();
+  await m.screenshot({ path: `${SHOTS}/6-mobile-layout.png` });
+
+  if (!asideHidden) throw new Error('mobile: sidebar should be hidden');
+  if (!buzzVisible) throw new Error('mobile: buzzer should be visible');
+  if (!canvasFillsWidth)
+    throw new Error(`mobile: canvas only ${canvasBox.width}px of ${vw}px wide (squeezed)`);
+  if (!goodAspect) throw new Error('mobile: canvas has zero dimension');
+  if (!buzzReachable)
+    throw new Error(`mobile: buzzer off-screen (y=${buzzBox.y} h=${buzzBox.height} vh=${vh})`);
+  if (!buzzDisabledBeforeRound) throw new Error('mobile: buzzer should be disabled before a round');
+
+  // A fresh round: the mobile player buzzes (proving the button is reachable +
+  // clickable) and Bob buzzes too, so the buzz-order panel lists multiple parties.
+  await a.click('#newRoundBtn');
+  await m.waitForFunction(() => !document.querySelector('#buzzBtn').disabled, null, { timeout: 5000 });
+  await b.waitForFunction(() => !document.querySelector('#buzzBtn').disabled, null, { timeout: 5000 });
+  await m.click('#buzzBtn');
+  await b.click('#buzzBtn');
+  // The results panel is an overlay that must be visible on the phone (not in the
+  // hidden sidebar).
+  await m.waitForSelector('#results:not([hidden]) ol li', { timeout: 5000 });
+  const mobileBuzzCount = await m.locator('#results ol li').count();
+  await m.screenshot({ path: `${SHOTS}/7-mobile-buzz-order.png` });
+  if (mobileBuzzCount < 2)
+    throw new Error(`mobile: expected >= 2 buzzers in the order, got ${mobileBuzzCount}`);
+
   const results = (await a.locator('#results').innerText()).replace(/\n/g, ' | ');
   const clockA = await a.locator('#clock').innerText();
   const rosterA = await a.locator('#roster').innerText();
@@ -87,6 +144,13 @@ try {
   console.log('buzzer results(A):', results);
   console.log('console errors A:', errA.length ? errA : 'none');
   console.log('console errors B:', errB.length ? errB : 'none');
+  console.log('console errors M:', errM.length ? errM : 'none');
+  console.log(
+    `mobile layout: aside hidden=${asideHidden}, buzzer visible=${buzzVisible}, ` +
+      `reachable=${buzzReachable}, disabled-pre-round=${buzzDisabledBeforeRound}, ` +
+      `canvas=${Math.round(canvasBox.width)}x${Math.round(canvasBox.height)} (vw=${vw})`,
+  );
+  console.log('mobile buzz order shows', mobileBuzzCount, 'players');
   console.log('screenshots in', SHOTS);
   console.log('VISUAL OK');
 } finally {

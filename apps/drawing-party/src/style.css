@@ -15,6 +15,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh; /* track the *visible* viewport on mobile (excludes the URL bar) */
   overflow: hidden;
 }
 header {
@@ -55,7 +56,6 @@ aside {
 .join { text-align: center; }
 .room { font-size: 15px; margin-bottom: 8px; }
 .room strong { font-size: 22px; letter-spacing: .15em; color: var(--accent); }
-#qr { background: #fff; border-radius: 8px; display: block; margin: 0 auto 10px; }
 label { display: block; font-size: 13px; margin-top: 6px; text-align: left; }
 input[type="text"], #nameInput {
   width: 100%; margin-top: 3px; padding: 6px; border-radius: 6px;
@@ -76,11 +76,42 @@ button:hover { background: #475569; }
   background: #ef4444; color: #fff;
 }
 .buzz:disabled { background: var(--panel); color: var(--muted); cursor: not-allowed; }
-.results { margin-top: 10px; font-size: 14px; }
-.results ol { margin: 4px 0; padding-left: 20px; }
+/* Buzz-order panel, floated over the canvas so it shows on desktop *and* phones. */
+.results {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: 90%;
+  pointer-events: none;
+  background: rgba(15, 23, 42, .92);
+  color: var(--text);
+  border: 1px solid var(--panel2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+.results[hidden] { display: none; }
+.results ol { margin: 4px 0 0; padding-left: 22px; }
+.results li { padding: 1px 0; }
 .roster { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .roster li { padding: 3px 0; }
 
-.canvas-wrap { position: relative; flex: 1; min-width: 0; background: #fff; }
+/* Canvas column: the board grows to fill all free space; the buzzer docks below it. */
+.stage { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.canvas-wrap { position: relative; flex: 1; min-height: 0; min-width: 0; background: #fff; }
 .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #overlay { touch-action: none; cursor: crosshair; }
+.stage > .buzz { flex: none; border-radius: 0; }
+
+/* ---- Mobile / narrow: just the canvas and the buzzer ---- */
+@media (max-width: 768px) {
+  aside { display: none; }
+  main { flex-direction: column; }
+  header { padding: 6px 12px; }
+  header h1 { font-size: 15px; }
+  .meta { font-size: 11px; gap: 8px; }
+  .stage > .buzz { padding: 22px; font-size: 24px; }
+}

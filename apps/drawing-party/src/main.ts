@@ -1,7 +1,6 @@
 import type { BuzzerResultEntry, Client, PlayerInfo } from '@protosniffer/core';
 import { joinSession } from '@protosniffer/core';
 import { WebSocketClientTransport } from '@protosniffer/transport-ws/client';
-import QRCode from 'qrcode';
 import { CH, GAME } from './shared';
 
 // ---------------------------------------------------------------- identity
@@ -19,7 +18,6 @@ const ui = {
   phase: byId('phase'),
   clock: byId('clock'),
   roomCode: byId('roomCode'),
-  qr: byId<HTMLImageElement>('qr'),
   name: byId<HTMLInputElement>('nameInput'),
   ready: byId<HTMLInputElement>('readyToggle'),
   prompt: byId('prompt'),
@@ -38,12 +36,18 @@ const bctx = ui.board.getContext('2d')!;
 const octx = ui.overlay.getContext('2d')!;
 function resize(): void {
   const wrap = ui.board.parentElement!;
+  // Back the canvas at device-pixel resolution so it stays crisp on phones
+  // (high-DPR screens) and matches its CSS box exactly — no aspect distortion.
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(wrap.clientWidth * dpr));
+  const h = Math.max(1, Math.round(wrap.clientHeight * dpr));
   for (const c of [ui.board, ui.overlay]) {
-    c.width = wrap.clientWidth;
-    c.height = wrap.clientHeight;
+    c.width = w;
+    c.height = h;
   }
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', resize);
 resize();
 
 interface Segment {
@@ -111,6 +115,7 @@ client.on('buzzerOpen', ({ roundId }) => {
   currentRound = roundId;
   ui.buzz.disabled = false;
   ui.buzz.textContent = 'BUZZ!';
+  ui.results.hidden = true;
   ui.results.innerHTML = '';
 });
 client.on('buzzerResolved', ({ ranking }) => {
@@ -231,6 +236,7 @@ function renderRoster(): void {
 }
 function renderResults(ranking: BuzzerResultEntry[]): void {
   if (ranking.length === 0) {
+    ui.results.hidden = true;
     ui.results.innerHTML = '';
     return;
   }
@@ -241,21 +247,17 @@ function renderResults(ranking: BuzzerResultEntry[]): void {
     li.textContent = r.rank === 1 ? `🏆 ${name}` : `${name} (+${r.offsetMs.toFixed(1)}ms)`;
     ol.appendChild(li);
   }
-  ui.results.innerHTML = '<strong>Results</strong>';
+  const title = ranking.length === 1 ? 'Buzz order (1 player)' : `Buzz order (${ranking.length} players)`;
+  ui.results.innerHTML = `<strong>${title}</strong>`;
   ui.results.appendChild(ol);
+  ui.results.hidden = false;
 }
 
-// ---------------------------------------------------------------- join info + QR
+// ---------------------------------------------------------------- join info
 fetch('/info')
   .then((r) => r.json())
-  .then(async (info: { roomCode: string; lanUrl: string }) => {
+  .then((info: { roomCode: string }) => {
     ui.roomCode.textContent = info.roomCode;
-    try {
-      ui.qr.src = await QRCode.toDataURL(info.lanUrl, { margin: 1, width: 160 });
-      ui.qr.title = info.lanUrl;
-    } catch {
-      /* QR is best-effort */
-    }
   })
   .catch(() => {
     ui.roomCode.textContent = '—';

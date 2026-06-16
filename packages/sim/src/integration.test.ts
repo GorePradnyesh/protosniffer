@@ -82,6 +82,57 @@ describe('integration: host + clients over a simulated network', () => {
     expect(ranking[1]?.playerId).toBe(bId);
   });
 
+  it('counts every buzz in an open round and ignores buzzes once it is closed', () => {
+    const world = createSimWorld({ seed: 99 });
+    const host = createHost({
+      game: GAME,
+      transport: world.network.serverTransport,
+      clock: new SimClock(world.rt),
+      scheduler: world.scheduler,
+      channels: CHANNELS,
+    });
+    const mk = (name: string) =>
+      joinSession({
+        game: GAME,
+        transport: world.network.connectClient(makeLink({ latencyMs: 15 })),
+        identity: { name },
+        clock: new SimClock(world.rt),
+        scheduler: world.scheduler,
+      });
+    const a = mk('A');
+    const b = mk('B');
+    const c = mk('C');
+
+    const resolutions: { roundId: string; ranking: { playerId: string }[] }[] = [];
+    host.on('buzzerResolved', (r) => resolutions.push(r));
+
+    world.advance(2000); // connect + clock-sync
+    const [aId, bId, cId] = [a.playerId!, b.playerId!, c.playerId!];
+
+    // Three parties buzz in the SAME open round, at increasing source times.
+    host.openBuzzerRound('r1', 300);
+    world.scheduler.setTimeout(() => a.buzz('r1'), 0);
+    world.scheduler.setTimeout(() => b.buzz('r1'), 10);
+    world.scheduler.setTimeout(() => c.buzz('r1'), 20);
+    world.advance(1000); // fairness window (300ms) elapses -> resolves once
+
+    expect(resolutions).toHaveLength(1);
+    // The full buzz order is reported, ranked by source time.
+    expect(resolutions[0]!.ranking.map((e) => e.playerId)).toEqual([aId, bId, cId]);
+
+    // A buzz after the round has CLOSED is not counted: no re-resolution, and the
+    // ranking does not change.
+    world.scheduler.setTimeout(() => b.buzz('r1'), 0);
+    world.advance(1000);
+    expect(resolutions).toHaveLength(1);
+    expect(resolutions[0]!.ranking).toHaveLength(3);
+
+    // A buzz for a round that was never opened is ignored entirely.
+    world.scheduler.setTimeout(() => a.buzz('never-opened'), 0);
+    world.advance(1000);
+    expect(resolutions).toHaveLength(1);
+  });
+
   it('delivers ordered events between clients and replicates state', () => {
     const world = createSimWorld({ seed: 11 });
     const host = createHost({

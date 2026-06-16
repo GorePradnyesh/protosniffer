@@ -70,8 +70,8 @@ Design principles:
   is plenty fast on a clean LAN. `unreliable-sequenced` degrades gracefully over WebSocket (still
   reliable in transit; the core drops stale packets by sequence number). WebRTC/WebTransport are
   future upgrades behind the transport seam.
-- **Discovery** — the host prints a **room code + LAN URL** and the client renders a **QR code**
-  for it (browsers can't do mDNS). Native mDNS is a later milestone.
+- **Discovery** — the host prints a **room code + LAN URL**; players join by opening that URL
+  (browsers can't do mDNS). Native mDNS is a later milestone.
 
 ### What the app configures vs. implements
 
@@ -111,8 +111,9 @@ npm run host        # build the app, start the host, then open the printed URL i
   LAN       : http://10.0.0.61:8080   <- open on phones on the same WiFi
 ```
 
-Open **http://localhost:8080** in two or more browser tabs (or scan the QR / open the LAN URL on a
-phone on the same WiFi). You'll get a lobby, a shared canvas, live cursors, and a buzzer.
+Open **http://localhost:8080** in two or more browser tabs (or open the LAN URL on a phone on the
+same WiFi). You'll get a lobby, a shared canvas, live cursors, and a buzzer. The UI is responsive —
+**phones show just the canvas + BUZZ button**, with the canvas filling the screen.
 
 ---
 
@@ -120,7 +121,8 @@ phone on the same WiFi). You'll get a lobby, a shared canvas, live cursors, and 
 
 A collaborative drawing party game that wires up every library feature:
 
-- **Lobby & join** — room code + QR; roster with ready states.
+- **Lobby & join** — room code + LAN URL; roster with ready states. Responsive: full sidebar on
+  desktop, **just the canvas + BUZZ button** on phones.
 - **Collaborative drawing** — strokes go on a `reliable-ordered` channel so everyone's canvas
   matches; pointer positions go on an `unreliable-sequenced` channel for live cursors.
 - **Live cursors** — each player's labeled, colored pointer, rendered from the high-frequency
@@ -132,7 +134,7 @@ A collaborative drawing party game that wires up every library feature:
 
 | Goal | Command | Notes |
 |---|---|---|
-| **One-machine demo** | `npm run host` | Builds the app and serves it + WS on `:8080`. Open the URL in several tabs. Phones on the same WiFi can scan the QR. |
+| **One-machine demo** | `npm run host` | Builds the app and serves it + WS on `:8080`. Open the URL in several tabs. Phones on the same WiFi open the printed LAN URL. |
 | **Iterate on the UI** | `npm run dev:host` *(terminal 1)* + `npm run dev:app` *(terminal 2)* | Vite dev server (`:5173`) with HMR; it proxies `/ws` and `/info` to the host on `:8080`. |
 | **Just build the client** | `npm run build:app` | Outputs `apps/drawing-party/dist`. |
 
